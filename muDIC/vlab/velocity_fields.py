@@ -42,7 +42,7 @@ def integrate_velocity(xs, ys, vFunc, t=1., n_steps=None, tol=1e-6, **kwargs):
     ys : ndarray
         y-coordinates of the points
     vFunc : func
-        The velocity function, called as vFunc(xs, ys, **kwargs) with 1d arrays and returning v_x, v_y
+        The velocity function, called as ``vFunc(xs, ys, **kwargs)`` with 1d arrays and returning v_x, v_y
     t : float
         The duration of the motion. One unit of time corresponds to one frame.
     n_steps : int, optional
