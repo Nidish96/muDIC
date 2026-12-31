@@ -7,9 +7,6 @@ dx/dt = v(x). Reversing the motion is the same as changing the sign of v.
 import numpy as np
 import scipy.ndimage as nd
 
-from ..IO.image_stack import image_stack_from_list
-from ..mesh.meshUtilities import Mesher
-
 
 def _rk4_(coords, velocity, t, n_steps):
     dt = float(t) / n_steps
@@ -107,8 +104,20 @@ def integrate_velocity(xs, ys, vFunc, t=1., n_steps=None, tol=1e-6, **kwargs):
     return result[0].reshape(shape), result[1].reshape(shape)
 
 
-def displacement_from_velocity(xs, ys, vFunc, t=1., n_steps=None, tol=1e-6, **kwargs):
-    """Material displacement of selected points from a stationary velocity field
+def _velocity_from_grid_(v_x, v_y):
+    # Linear interpolation of velocities sampled at the pixels, using the border values outside the grid
+    v_x, v_y = np.asarray(v_x, dtype=float), np.asarray(v_y, dtype=float)
+    if v_x.ndim != 2 or v_x.shape != v_y.shape:
+        raise ValueError("The velocity components have to be 2D arrays of the same shape")
+
+    def vFunc(xs, ys):
+        return tuple(nd.map_coordinates(v, np.array([ys, xs]), order=1, mode="nearest") for v in (v_x, v_y))
+
+    return vFunc
+
+
+def displacement_from_velocity(xs, ys, velocity, t=1., n_steps=None, **kwargs):
+    """Material displacement of the points (xs, ys) from a stationary velocity field
 
     The displacements are Lagrangian, i.e. they belong to the material points which are located at (xs, ys)
     before the motion.
@@ -116,19 +125,18 @@ def displacement_from_velocity(xs, ys, vFunc, t=1., n_steps=None, tol=1e-6, **kw
     Parameters
     ----------
     xs : ndarray
-        x-coordinates of the material points, of any shape
+        x-coordinates of the points in pixels, of any shape
     ys : ndarray
-        y-coordinates of the material points
-    vFunc : func
-        The velocity function. Use velocity_from_grid if the velocities are known on a pixel grid.
+        y-coordinates of the points in pixels
+    velocity : tuple or func
+        Either the arrays (v_x, v_y) with the velocities at every pixel, where v_x[i,j] is the value at x=j and
+        y=i, or a function called as ``velocity(xs, ys, **kwargs)`` and returning v_x, v_y
     t : float
         The duration of the motion
     n_steps : int, optional
-        The number of time steps, see integrate_velocity
-    tol : float
-        The accepted error in pixels, used when n_steps is not given
+        The number of time steps. The default is 4 for arrays, while it is found automatically for functions.
     kwargs :
-        Passed to vFunc
+        Passed to the velocity function
 
     Returns
     -------
@@ -137,115 +145,15 @@ def displacement_from_velocity(xs, ys, vFunc, t=1., n_steps=None, tol=1e-6, **kw
 
     Examples
     --------
-        >>> import numpy as np
-        >>> from muDIC import vlab
         >>> xs, ys = np.meshgrid(np.arange(50, 450, 10), np.arange(50, 450, 10))
-        >>> u_x, u_y = vlab.displacement_from_velocity(xs, ys, vlab.deformation_fields.linear_x,
-        ...                                            slope=0.01, Cx=250)
+        >>> u_x, u_y = vlab.displacement_from_velocity(xs, ys, (v_x, v_y))
     """
-    xs_new, ys_new = integrate_velocity(xs, ys, vFunc, t=t, n_steps=n_steps, tol=tol, **kwargs)
+    if not callable(velocity):
+        velocity = _velocity_from_grid_(*velocity)
+        n_steps = 4 if n_steps is None else n_steps
+
+    xs_new, ys_new = integrate_velocity(xs, ys, velocity, t=t, n_steps=n_steps, **kwargs)
     return xs_new - xs, ys_new - ys
-
-
-def velocity_from_grid(v_x, v_y, order=1):
-    """Makes a velocity function from velocities sampled at the pixels of an image
-
-    This can for instance be used on velocity fields predicted by a neural network.
-    Outside the grid, the velocity at the closest point on the border is used.
-
-    Parameters
-    ----------
-    v_x : 2d-Numpy array
-        The velocity along x, where v_x[i,j] is the value at x=j and y=i
-    v_y : 2d-Numpy array
-        The velocity along y
-    order : int
-        The order of the spline interpolation
-
-    Returns
-    -------
-    vFunc : func
-        A function taking x and y coordinates and returning v_x, v_y
-
-    Notes
-    -----
-    Linear interpolation is not smooth, and a strict tolerance can require many time steps. Consider using
-    a fixed n_steps or order=3.
-    """
-    v_x, v_y = np.asarray(v_x, dtype=float), np.asarray(v_y, dtype=float)
-    if v_x.ndim != 2 or v_x.shape != v_y.shape:
-        raise ValueError("The velocity components have to be 2D arrays of the same shape")
-
-    n, m = v_x.shape
-    if order > 1:
-        v_x, v_y = (nd.spline_filter(v, order=order, mode="mirror") for v in (v_x, v_y))
-
-    def vFunc(xs, ys):
-        coords = np.array([np.clip(ys, 0, n - 1), np.clip(xs, 0, m - 1)])
-        return tuple(nd.map_coordinates(v, coords, order=order, mode="mirror", prefilter=False)
-                     for v in (v_x, v_y))
-
-    return vFunc
-
-
-def material_displacement(image, v_x, v_y, Xc1=None, Xc2=None, Yc1=None, Yc2=None, n_elx=10, n_ely=10, GUI=True,
-                          n_steps=4, order=1):
-    """Material displacement of a grid of points selected on the reference image
-
-    The grid is made by the Mesher and is selected in the same way as the mesh of a DIC analysis: Either by
-    using its GUI, or by giving the corners. The grid points are the nodes of the mesh.
-
-    Parameters
-    ----------
-    image : 2d-Numpy array
-        The reference image. It is used for selecting the points only.
-    v_x : 2d-Numpy array
-        The velocity along x at the pixels of the reference image, in pixels. The velocity field is the one
-        which moves the reference image onto the other image in one unit of time.
-    v_y : 2d-Numpy array
-        The velocity along y
-    Xc1, Xc2, Yc1, Yc2 : float, optional
-        The corners of the grid. By default, a margin of 10% of the image is used on every side.
-    n_elx : int
-        Number of elements along x, giving n_elx + 1 points
-    n_ely : int
-        Number of elements along y, giving n_ely + 1 points
-    GUI : bool
-        Whether the grid can be moved and refined in the GUI. The corners are then the initial ones.
-    n_steps : int, optional
-        The number of time steps, see integrate_velocity
-    order : int
-        The order of the spline interpolation of the velocity field
-
-    Returns
-    -------
-    xs, ys, u_x, u_y
-        The coordinates of the points in the reference image and their displacements, as arrays of the shape
-        (number of points along y, number of points along x)
-
-    Examples
-    --------
-        >>> xs, ys, u_x, u_y = vlab.material_displacement(image, v_x, v_y)
-        >>> xs, ys, u_x, u_y = vlab.material_displacement(image, v_x, v_y, Xc1=50, Xc2=450, Yc1=50, Yc2=450,
-        ...                                               n_elx=20, n_ely=20, GUI=False)
-    """
-    if np.ndim(image) != 2 or np.shape(v_x) != np.shape(image):
-        raise ValueError("The image and the velocity components have to be 2D arrays of the same shape")
-    velocity = velocity_from_grid(v_x, v_y, order=order)
-
-    n, m = np.shape(image)
-    defaults = (0.1 * (m - 1), 0.9 * (m - 1), 0.1 * (n - 1), 0.9 * (n - 1))
-    corners = [default if corner is None else corner for corner, default in zip((Xc1, Xc2, Yc1, Yc2), defaults)]
-
-    mesh = Mesher(type="q4").mesh(image_stack_from_list([np.asarray(image)]), *corners, n_elx=n_elx, n_ely=n_ely,
-                                  GUI=GUI)
-
-    # The nodes are sorted along y and then along x. The GUI can have changed their number.
-    shape = (mesh.n_ely + 1, mesh.n_elx + 1)
-    xs, ys = mesh.xnodes.reshape(shape), mesh.ynodes.reshape(shape)
-
-    u_x, u_y = displacement_from_velocity(xs, ys, velocity, n_steps=n_steps)
-    return xs, ys, u_x, u_y
 
 
 def image_pair_from_vFunc(speckle_image, vFunc, downsampler=None, noise_injector=None, times=(-0.5, 0.5),

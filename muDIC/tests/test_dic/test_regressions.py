@@ -2,6 +2,7 @@ from unittest import TestCase, mock
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.backend_bases import KeyEvent, MouseEvent
 
 import muDIC as dic
 from muDIC import vlab
@@ -87,6 +88,34 @@ class TestShiftedImages(TestCase):
         mesh.single_element_mesh()
         self.assertEqual((mesh.element_def.n_nodes_e, mesh.element_def.n_nodes_n), (2, 4))
         self.assertRaises(ValueError, mesh.element_def.set_n_nodes, (4, 2))
+
+    def test_mesher_gui(self):
+        def use_window(block):
+            fig = plt.gcf()
+            axes = fig.axes[0]
+            # The initial mesh is shown
+            self.assertEqual(len(axes.lines[0].get_xdata()), 9)
+            # Drag a rectangle, add one row and remove more columns than there are
+            for name, point in (("button_press_event", (30, 20)), ("motion_notify_event", (90, 70)),
+                                ("button_release_event", (90, 70))):
+                x, y = axes.transData.transform(point)
+                fig.canvas.callbacks.process(name, MouseEvent(name, fig.canvas, x, y, button=1))
+            for key in ("w", "d", "d", "d", "right"):
+                fig.canvas.callbacks.process("key_press_event", KeyEvent("key_press_event", fig.canvas, key))
+
+        plt.switch_backend("Agg")
+        font_size = plt.rcParams["font.size"]
+        plt.ion()
+        try:
+            with mock.patch.object(plt, "show", use_window):
+                mesh = dic.Mesher().mesh(self.stack(), 10., 100., 10., 100., 2, 2)
+            self.assertTrue(plt.isinteractive())
+        finally:
+            plt.ioff()
+            plt.close("all")
+        self.assertEqual(plt.rcParams["font.size"], font_size)
+        self.assertEqual((mesh.n_elx, mesh.n_ely, mesh.n_nodes), (1, 3, 8))
+        np.testing.assert_allclose((mesh.Xc1, mesh.Xc2, mesh.Yc1, mesh.Yc2), (31, 91, 20, 70), atol=0.5)
 
 
 class TestUtilities(TestCase):
