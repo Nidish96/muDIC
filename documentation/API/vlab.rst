@@ -39,8 +39,5 @@ ImageDeformer
 Velocity fields
 ---------------
 
-.. autofunction:: muDIC.vlab.velocity_fields.integrate_velocity
 .. autofunction:: muDIC.vlab.velocity_fields.displacement_from_velocity
-.. autofunction:: muDIC.vlab.velocity_fields.material_displacement
-.. autofunction:: muDIC.vlab.velocity_fields.velocity_from_grid
 .. autofunction:: muDIC.vlab.velocity_fields.image_pair_from_vFunc

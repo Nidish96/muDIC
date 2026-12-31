@@ -139,20 +139,5 @@ velocity field (-v_x, -v_y).
 
 The material displacements are found at any set of points by integrating the velocity field::
 
-    velocity = vlab.velocity_from_grid(v_x, v_y)
     xs, ys = np.meshgrid(np.arange(50, 450, 10), np.arange(50, 450, 10))
-    u_x, u_y = vlab.displacement_from_velocity(xs, ys, velocity, n_steps=4)
-
-The points can also be selected on the reference image, in the same window as used for making a mesh::
-
-    xs, ys, u_x, u_y = vlab.material_displacement(image_a, v_x, v_y)
-
-Drag a rectangle to place the grid, use the arrow keys to move it, W and X to change the number of points along y,
-A and D to change the number of points along x, and press OK. The grid can be given without using the window::
-
-    xs, ys, u_x, u_y = vlab.material_displacement(
-        image_a, v_x, v_y,
-        Xc1=50, Xc2=450, Yc1=50, Yc2=450,
-        n_elx=20, n_ely=20, GUI=False)
-
-The complete example is found in ``Examples/VirtualLab/material_displacement.py``.
+    u_x, u_y = vlab.displacement_from_velocity(xs, ys, (v_x, v_y))
