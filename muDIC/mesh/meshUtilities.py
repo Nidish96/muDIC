@@ -140,6 +140,8 @@ class Mesher(object):
     def __gui__(self):
         from matplotlib.widgets import Button, RectangleSelector
         import matplotlib.pyplot as plt
+        # The settings are restored when the window is closed
+        interactive, font_size = plt.isinteractive(), plt.rcParams['font.size']
         plt.rcParams['font.size'] = 8
 
         def render_mesh():
@@ -172,13 +174,13 @@ class Mesher(object):
                 self._mesh_.n_ely += 1
 
             if event.key in ['X', 'x']:
-                self._mesh_.n_ely -= 1
+                self._mesh_.n_ely = max(self._mesh_.n_ely - 1, 1)
 
             if event.key in ['A', 'a']:
                 self._mesh_.n_elx += 1
 
             if event.key in ['D', 'd']:
-                self._mesh_.n_elx -= 1
+                self._mesh_.n_elx = max(self._mesh_.n_elx - 1, 1)
 
             if event.key in ['up']:
                 self._mesh_.Yc1 -= 1
@@ -242,7 +244,15 @@ class Mesher(object):
         _widgets = [rectangle, reset_button, ok_button]
         print_instructions()
 
-        plt.show(block=True)
+        # Show the initial mesh, as this is the one returned if nothing is changed
+        render_mesh()
+
+        try:
+            plt.show(block=True)
+        finally:
+            plt.rcParams['font.size'] = font_size
+            if interactive:
+                plt.ion()
 
     def mesh(self, images, Xc1=0.0, Xc2=100.0, Yc1=0.0, Yc2=100., n_elx=4, n_ely=4, GUI=True, **kwargs):
         if isinstance(images, (ImageStack)):
