@@ -96,7 +96,7 @@ def linear_x(xs, _, slope=0.001, Cx=np.nan, Cy=np.nan, frame=1):
     # Center around x and y
     xs = xs.astype(float)
     if np.isnan(Cx):
-        center = (xs.max() - xs.min()) / 2.
+        center = (xs.max() + xs.min()) / 2.
     else:
         center = Cx
 
@@ -132,7 +132,7 @@ def linear_y(_, ys, slope=0.001, Cx=np.nan, Cy=np.nan, frame=1):
     # Center around x and y
     ys = ys.astype(float)
     if np.isnan(Cy):
-        center = (ys.max() - ys.min()) / 2.
+        center = (ys.max() + ys.min()) / 2.
     else:
         center = Cy
 
@@ -211,8 +211,4 @@ def rigid_rotation(xs, ys, theta=np.pi/50, Cx=0, Cy=0, frame=1):
         np.sin(theta * float(frame))*(ys-Cy) - (xs-Cx)
     ys_mapped = np.sin(theta * float(frame))*(xs-Cx) + \
         np.cos(theta * float(frame))*(ys-Cy) - (ys-Cy)
-
-    # Warning: inversion starts zooming out for large rotations.
-    # xs_mapped = -(ys-Cy)*(theta*float(frame))
-    # ys_mapped = (xs-Cx)*(theta*float(frame))
     return xs_mapped, ys_mapped

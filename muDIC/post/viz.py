@@ -207,11 +207,11 @@ class Fields(object):
         :param F:
         :return:
         """
-        E11 = F[:, 0, 0, :, :, :] ** 2. + F[:, 0, 1, :, :, :] ** 2.
+        E11 = F[:, 0, 0, :, :, :] ** 2. + F[:, 1, 0, :, :, :] ** 2.
 
-        E12 = F[:, 0, 0, :, :, :] * F[:, 1, 0, :, :, :] + F[:, 0, 1, :, :, :] * F[:, 1, 1, :, :, :]
+        E12 = F[:, 0, 0, :, :, :] * F[:, 0, 1, :, :, :] + F[:, 1, 0, :, :, :] * F[:, 1, 1, :, :, :]
 
-        E22 = F[:, 1, 0, :, :, :] ** 2. + F[:, 1, 1, :, :, :] ** 2.
+        E22 = F[:, 0, 1, :, :, :] ** 2. + F[:, 1, 1, :, :, :] ** 2.
 
         E = np.array([[E11, E12], [E12, E22]])
 
@@ -222,15 +222,15 @@ class Fields(object):
     @staticmethod
     def _green_strain_(F):
         """
-        Calculate Green strain tensor from F as G = 0.5*(F^T * F -I)
+        Calculate Green strain tensor from F as E = 0.5*(F^T * F -I)
         :param F: Deformation gradient tensor F_ij on the form [nEl,i,j,...]
         :return: Green Lagrange strain tensor E_ij on the form [nEl,i,j,...]
         """
-        E11 = 0.5 * (F[:, 0, 0, :, :, :] ** 2. + F[:, 0, 1, :, :, :] ** 2. - 1.)
+        E11 = 0.5 * (F[:, 0, 0, :, :, :] ** 2. + F[:, 1, 0, :, :, :] ** 2. - 1.)
 
-        E12 = 0.5 * (F[:, 0, 0, :, :, :] * F[:, 1, 0, :, :, :] + F[:, 0, 1, :, :, :] * F[:, 1, 1, :, :, :])
+        E12 = 0.5 * (F[:, 0, 0, :, :, :] * F[:, 0, 1, :, :, :] + F[:, 1, 0, :, :, :] * F[:, 1, 1, :, :, :])
 
-        E22 = 0.5 * (F[:, 1, 0, :, :, :] ** 2. + F[:, 1, 1, :, :, :] ** 2. - 1.)
+        E22 = 0.5 * (F[:, 0, 1, :, :, :] ** 2. + F[:, 1, 1, :, :, :] ** 2. - 1.)
 
         E = np.array([[E11, E12], [E12, E22]])
 
@@ -324,15 +324,29 @@ class Fields(object):
             raise ValueError("The analysis has to be run with store_internals=True")
         if isinstance(self.__settings__.mesh.element_def, Q4):
             raise NotImplementedError("Q4 residual fields are not yet implemented")
+        frame_id = self.__absolute_frame_id__(frame_id)
         ref_id = ind_closest_below(frame_id, [ref.image_id for ref in self.__res__.reference])
         ref = self.__res__.reference[ref_id]
 
-        cross_correlation_product = cross_correlation_products(self.__res__.Ic_stack[frame_id], ref.I0_stack)
+        # The first frame is the reference itself and is not correlated. Hence, Ic_stack starts at the second frame.
+        if frame_id == 0:
+            return np.zeros_like(ref.I0_stack)
+        Ic = self.__res__.Ic_stack[frame_id - 1]
+
+        cross_correlation_product = cross_correlation_products(Ic, ref.I0_stack)
         self.logger.info("Cross correlation product is %f" % cross_correlation_product)
 
-        return np.abs(self.__res__.Ic_stack[frame_id] - ref.I0_stack)
+        return np.abs(Ic - ref.I0_stack)
+
+    def __absolute_frame_id__(self, frame_id):
+        # Allow for counting from the last frame by using negative numbers
+        n_frames = self.__res__.xnodesT.shape[-1]
+        if not -n_frames <= frame_id < n_frames:
+            raise IndexError("Frame %i is out of range, there are %i frames" % (frame_id, n_frames))
+        return frame_id % n_frames
 
     def elm_coords(self, frame_id):
+        frame_id = self.__absolute_frame_id__(frame_id)
         ref_id = ind_closest_below(frame_id, [ref.image_id for ref in self.__res__.reference])
         ref = self.__res__.reference[ref_id]
         return ref.e, ref.n
@@ -390,7 +404,7 @@ class Visualizer(object):
             fvar = self.fields.true_strain()[0, component[0], component[1], :, :, frame]
             xs, ys = self.fields.coords()[0, 0, :, :, frame], self.fields.coords()[0, 1, :, :, frame]
 
-        elif keyword in ("F", "degrad", "deformationgradient"):
+        elif keyword in ("f", "degrad", "defgrad", "deformationgradient"):
             fvar = self.fields.F()[0, component[0], component[1], :, :, frame]
             xs, ys = self.fields.coords()[0, 0, :, :, frame], self.fields.coords()[0, 1, :, :, frame]
 
@@ -430,6 +444,10 @@ class Visualizer(object):
             else:
                 plt.contourf(xs, ys, fvar, 50, **kwargs)
                 plt.colorbar()
+        elif np.ndim(fvar) == 1:
+            # Residuals are given per pixel and not on a grid
+            plt.scatter(xs, ys, c=fvar, **dict({"s": 1}, **kwargs))
+            plt.colorbar()
         plt.show()
 
 

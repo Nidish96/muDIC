@@ -62,6 +62,7 @@ class SyntheticImageGenerator(object):
             Downsampler downsamples an image according to the settings given to it upon instantiation
         noise_injector: noise injection function
             noise_injector is a function which takes an image and returns an image with noise
+            The image it receives is the downsampled one
         n : int
             Number of frames to be deformed
         """
@@ -72,6 +73,8 @@ class SyntheticImageGenerator(object):
             if speckle_image.ndim != 2:
                 raise ValueError("Only 2D arrays are accepted")
             self.speckle_image = speckle_image
+        else:
+            raise ValueError("The speckle image has to be a numpy.ndarray")
 
         if isinstance(image_deformer, cordmap.ImageDeformer):
             self._image_deformer_ = image_deformer
@@ -93,9 +96,10 @@ class SyntheticImageGenerator(object):
 
         self._deformed_images_ = self._image_deformer_(self.speckle_image, steps=self.n_images)
 
-        self._deformed_noisy_images_ = [self.noise_injector(img) for img in self._deformed_images_]
+        self._downsampled_images_ = [self.down_sampler(img) for img in self._deformed_images_]
 
-        self.phantoms = [self.down_sampler(img) for img in self._deformed_noisy_images_]
+        # Sensor noise arises in each pixel, and is therefore added after the downsampling
+        self.phantoms = [self.noise_injector(img) for img in self._downsampled_images_]
 
     def deformation_field(self):
         # return self._generate_F_field_(self.F, self._weight_field_)

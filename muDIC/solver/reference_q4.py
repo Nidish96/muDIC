@@ -142,6 +142,6 @@ def generate_reference_Q4(node_coords, mesh, im, settings, norm=False,image_id=0
 
     # TODO: Fill in the rest
     return Reference(Nref, I0, K, B, None, None, None,
-              image_id=None)
+              image_id=image_id)
 
     #return Nref, I0, K, B

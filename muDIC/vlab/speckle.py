@@ -121,7 +121,7 @@ def harmonic_speckle(size=(1000, 1000), n_peaks_x=20):
         The number of peaks along the first axis of the image
     """
     size_x, size_y = size
-    xs, ys = np.meshgrid(np.arange(size_x), np.arange(size_y))
+    xs, ys = np.meshgrid(np.arange(size_x), np.arange(size_y), indexing='ij')
 
     freq = np.pi * 2. * float(n_peaks_x) / size_x
     x_harm = np.sin(xs * freq)
@@ -175,8 +175,8 @@ def perlin_noise_speckle(shape, multiplier=64., octaves=1):
     img = np.zeros(shape)
     n, m = shape
 
-    for y in range(n):
-        for x in range(m):
+    for y in range(m):
+        for x in range(n):
             img[x, y] = float(pnoise2(x / freq, y / freq, octaves) * (float(n) - 1.) + float(n))
 
     img = normalize_array_to_unity(img) * 2.

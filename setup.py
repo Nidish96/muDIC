@@ -22,7 +22,7 @@ setuptools.setup(
         'dill',
         'nose',
         'scikit-image',
-        'muDIC',
+        'imageio',
         'natsort'
       ],
     classifiers=[

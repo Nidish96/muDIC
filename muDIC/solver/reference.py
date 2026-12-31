@@ -459,6 +459,9 @@ def generate_reference(nodal_position, mesh, image, settings, image_id=None):
         logger.exception(e)
         raise RuntimeError('Failed to generate reference')
 
+    # The solver writes into arrays of this type and can not cast implicitly
+    Nn = Nn.astype(settings.precision, copy=False)
+
     return Reference(Nn, img_covered, K, None, num_pixels, pixel_es, pixel_ns,
                      image_id=image_id)
 

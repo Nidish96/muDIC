@@ -99,7 +99,7 @@ class ImageStack(object):
         elif not all((type(ind) == int) for ind in skip_frames):
             raise TypeError('Frame ids have to be integers')
 
-        elif max(skip_frames) > len(self._all_img_ids_) or min(skip_frames) < 0:
+        elif len(skip_frames) > 0 and (max(skip_frames) >= len(self._all_img_ids_) or min(skip_frames) < 0):
             raise ValueError('Frame id outside bounds')
 
         self._active_img_ids_ = [frame for frame in self._active_img_ids_ if frame not in skip_frames]

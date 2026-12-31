@@ -105,7 +105,7 @@ def correlate_frames(node_pos, mesh, img, ref, settings):
             return np.array((dnod_x[:mesh.n_nodes], dnod_x[mesh.n_nodes:])), Ic, True
 
         # Reset array values
-    logger.info("Frame did not converge. Largest increment was %f pixels" % np.max(dnod))
+    logger.info("Frame did not converge. Largest increment was %f pixels" % np.max(np.abs(dnod)))
     return np.array((dnod_x[:mesh.n_nodes], dnod_x[mesh.n_nodes:])), Ic, False
 
 
@@ -174,8 +174,13 @@ def correlate(inputs, correlator, reference_gen):
     else:
         gen_ref = reference_gen
 
-    if settings.node_hist:
-        node_coords = np.array(settings.node_hist, dtype=settings.precision)[:, :, 0]
+    # The nodal positions used as initial conditions, having the shape [2, n_nodes, n_frames]
+    node_hist = None
+    if settings.node_hist is not None and len(settings.node_hist) > 0:
+        node_hist = np.array(settings.node_hist, dtype=settings.precision)
+
+    if node_hist is not None:
+        node_coords = node_hist[:, :, 0]
     else:
         node_coords = np.array((mesh.xnodes, mesh.ynodes), dtype=settings.precision)
 
@@ -189,15 +194,18 @@ def correlate(inputs, correlator, reference_gen):
         for image_id in range(1, settings.max_nr_im):
             logger.info('Processing frame nr: %i', image_id)
 
-            if settings.node_hist:
-                if len(settings.node_hist) >= image_id:
-                    logger.info("Using initial conditions")
-                    node_coords = np.array(settings.node_hist, dtype=settings.precision)[:, :, image_id]
-                else:
-                    pass
+            # The solution for the previous image, which is what a new reference has to be based on
+            node_coords_prev = node_position_t[-1]
+            Ic = None
+
+            if node_hist is not None and image_id < node_hist.shape[2]:
+                logger.info("Using initial conditions")
+                node_coords = node_hist[:, :, image_id]
+            node_coords_guess = node_coords
+
             if image_id in settings.ref_update:
                 logger.info('Updating reference at %i', image_id)
-                reference = gen_ref(node_coords, mesh, images[image_id - 1], settings, image_id=(image_id - 1))
+                reference = gen_ref(node_coords_prev, mesh, images[image_id - 1], settings, image_id=(image_id - 1))
 
             img = images[image_id]
 
@@ -210,8 +218,9 @@ def correlate(inputs, correlator, reference_gen):
                         pass
                     elif settings.noconvergence == "update":
                         logger.info("Updating reference due to lack of convergence.")
-                        reference = gen_ref(node_coords, mesh, images[image_id - 1], settings, image_id - 1)
-                        node_coords, Ic, conv = correlator(node_coords, img, reference, settings)
+                        reference = gen_ref(node_coords_prev, mesh, images[image_id - 1], settings,
+                                            image_id=(image_id - 1))
+                        node_coords, Ic, conv = correlator(node_coords_guess, img, reference, settings)
                         if not conv:
                             logger.info("Updating reference did not fix convergence issues, aborting...")
                             break

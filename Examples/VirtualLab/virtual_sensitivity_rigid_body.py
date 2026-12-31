@@ -11,8 +11,13 @@ correlation routines to see whether we can measure the displacement. We do this 
 
 As noise is a stochastic entity, we do a number of realisations for each noise amplitude.
 
-We use a fourier shift to shift the image by a given value, avoiding interpolation. <-Good!
+The image is shifted by a constant displacement field, using spline interpolation.
 """
+
+
+def rigid_body_shift(xs, ys, amp, frame=1):
+    return np.full(xs.shape, amp[0] * float(frame)), np.full(ys.shape, amp[1] * float(frame))
+
 
 # Set the amount of info printed to terminal during analysis
 logging.basicConfig(format='%(name)s:%(levelname)s:%(message)s', level=logging.INFO)
@@ -53,7 +58,7 @@ for noise_std in noise_stds:
         noise_injector = vlab.noise.noise_injector("gaussian", sigma=noise_std)
 
         # Instantiate an image deformer
-        image_deformer = vlab.image_deformer.imageDeformer_rigid_body(amp=(shift_amp, 0.))
+        image_deformer = vlab.imageDeformer_from_uFunc(rigid_body_shift, amp=(shift_amp, 0.))
 
         # Shift the images. Note that the first one is not shifted
         shifted_images = image_deformer(img, n_imgs)

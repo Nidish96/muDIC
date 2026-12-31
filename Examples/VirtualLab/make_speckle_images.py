@@ -26,7 +26,9 @@ speckle_image = vlab.rosta_speckle(super_image_shape, dot_size=4, density=0.5, s
 displacement_function = vlab.deformation_fields.harmonic_bilat
 
 # Make an image deformed
-image_deformer = vlab.imageDeformer_from_uFunc(displacement_function, omega=3 * np.pi, amp=2.0)
+image_deformer = vlab.imageDeformer_from_uFunc(displacement_function, omegax=3 * np.pi / super_image_shape[1],
+                                                omegay=3 * np.pi / super_image_shape[0], ampx=2.0 * downsample_factor,
+                                                ampy=2.0 * downsample_factor)
 
 # Make an image down-sampler including downscaling, fill-factor and sensor grid irregularities
 downsampler = vlab.Downsampler(image_shape=super_image_shape, factor=downsample_factor, fill=.95,
@@ -42,4 +44,4 @@ image_generator = vlab.SyntheticImageGenerator(speckle_image=speckle_image, imag
 image_stack = dic.ImageStack(image_generator)
 
 for index,speckle in enumerate(image_stack):
-    plt.imsave("speckle%i.tif"%index,speckle,cmap=plt.cm.gray)
+    plt.imsave("speckle%i.tif"%index,speckle,cmap=plt.cm.gray,format="tiff")

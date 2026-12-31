@@ -62,5 +62,5 @@ def extract_points_from_image(image, coordinates):
     return nd.map_coordinates(image, coordinates, order=3, prefilter=True)
 
 def image_coordinates(image):
-    xs, ys = np.meshgrid(np.arange(image.shape[0]), np.arange(image.shape[1]))
-    return xs,ys
+    xs, ys = np.meshgrid(np.arange(image.shape[1]), np.arange(image.shape[0]))
+    return xs, ys
