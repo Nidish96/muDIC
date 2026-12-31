@@ -1,6 +1,7 @@
 from functools import partial
-from unittest import TestCase
+from unittest import TestCase, mock
 
+import matplotlib.pyplot as plt
 import numpy as np
 
 import muDIC as dic
@@ -97,3 +98,59 @@ class TestImages(TestCase):
         u = vlab.displacement_from_velocity(coords[0], coords[1], vlab.velocity_from_grid(*v, order=3))
         self.assertGreater(np.max(u[0]), 1.)
         np.testing.assert_allclose(results.disp()[0, :, :, :, 1], u, atol=2e-2)
+
+
+class TestMaterialDisplacement(TestCase):
+    def setUp(self):
+        plt.switch_backend("Agg")
+        self.image = np.random.random_sample((90, 120))
+        self.velocity = harmonic(*np.meshgrid(np.arange(120.), np.arange(90.)))
+
+    def tearDown(self):
+        plt.close("all")
+
+    def assert_displacements(self, xs, ys, u_x, u_y):
+        correct = vlab.displacement_from_velocity(xs, ys, harmonic)
+        np.testing.assert_allclose((u_x, u_y), correct, atol=2e-2)
+
+    def test_given_corners(self):
+        result = vlab.material_displacement(self.image, *self.velocity, Xc1=20, Xc2=100, Yc1=30, Yc2=60,
+                                            n_elx=8, n_ely=3, GUI=False)
+        np.testing.assert_allclose(result[0], np.tile(np.arange(20, 101, 10), (4, 1)))
+        np.testing.assert_allclose(result[1], np.tile(np.arange(30, 61, 10)[:, np.newaxis], (1, 9)))
+        self.assert_displacements(*result)
+
+    def test_gui(self):
+        def use_window(block):
+            fig = plt.gcf()
+            axes = fig.axes[0]
+            # The initial grid is shown
+            self.assertEqual(len(axes.lines[0].get_xdata()), 9)
+            # Drag a rectangle, refine by one row and remove more columns than there are
+            events = []
+            for name, point in (("button_press_event", (30, 20)), ("motion_notify_event", (90, 70)),
+                                ("button_release_event", (90, 70))):
+                x, y = axes.transData.transform(point)
+                events.append(MouseEvent(name, fig.canvas, x, y, button=1))
+            events += [KeyEvent("key_press_event", fig.canvas, key) for key in ("w", "d", "d", "d", "right")]
+            for event in events:
+                fig.canvas.callbacks.process(event.name, event)
+
+        from matplotlib.backend_bases import KeyEvent, MouseEvent
+        font_size = plt.rcParams["font.size"]
+        plt.ion()
+        try:
+            with mock.patch.object(plt, "show", use_window):
+                result = vlab.material_displacement(self.image, *self.velocity, n_elx=2, n_ely=2)
+            self.assertTrue(plt.isinteractive())
+        finally:
+            plt.ioff()
+        self.assertEqual(plt.rcParams["font.size"], font_size)
+
+        xs, ys = result[:2]
+        self.assertEqual(xs.shape, (4, 2))
+        np.testing.assert_allclose((xs.min(), xs.max(), ys.min(), ys.max()), (31, 91, 20, 70), atol=0.5)
+        self.assert_displacements(*result)
+
+    def test_shapes_have_to_match(self):
+        self.assertRaises(ValueError, vlab.material_displacement, self.image.T, *self.velocity, GUI=False)
