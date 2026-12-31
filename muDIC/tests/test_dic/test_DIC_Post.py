@@ -29,7 +29,7 @@ class TestDIC_Post(TestCase):
         # Format as [nEl,i,j,...]
         F = np.reshape(rand_nrs, (5, 2, 2, 5, 5, 2))
         # Calculate green deformation as F^T*F
-        Green_deformation = np.einsum('nij...,noj...->nio...', F, F)
+        Green_deformation = np.einsum('nji...,njo...->nio...', F, F)
 
         I = np.eye(2, dtype=float)
 
@@ -43,6 +43,17 @@ class TestDIC_Post(TestCase):
         deviation = np.abs(Green_strain - G)
 
         self.assertEqual(True, all([dev < toll for dev in deviation.flatten()]))
+
+    def test_strain_is_independent_of_rotation(self):
+        # A rigid rotation following the deformation should not alter the strains
+        F = np.array([[1.1, 0.2], [0., 0.95]])
+        alpha = 0.5
+        R = np.array([[np.cos(alpha), -np.sin(alpha)], [np.sin(alpha), np.cos(alpha)]])
+
+        E = Fields._green_strain_(F[np.newaxis, :, :, np.newaxis, np.newaxis, np.newaxis])
+        E_rot = Fields._green_strain_(np.dot(R, F)[np.newaxis, :, :, np.newaxis, np.newaxis, np.newaxis])
+
+        np.testing.assert_allclose(E, E_rot, atol=1e-12)
 
     def test_engineering_strain_(self):
         # Tolerance
