@@ -58,6 +58,16 @@ frame is
 ``linear_x`` and ``linear_y`` are by default centered at the middle of the points they are given. As the velocity has
 to be a function of the position only, ``Cx`` or ``Cy`` has to be given.
 
+Random fields
+-------------
+``random_smooth`` makes a random field from a seed, and can be used as either a displacement or a velocity field. It is a
+bi-cubic B-spline surface with random control points, and it is smooth: Its first and second derivatives are continuous.
+
+The amplitude and the shortest wavelength are chosen freely, but together they determine the strains. The standard
+deviation of the gradients is approximately ``2.36 * amp / wavelength``. The wavelength is also the limit for how local
+the deformation can be. A field with a wavelength of 16 pixels describes strain variations over some 8 pixels, but not a
+sharper strain localization or a crack. A uniform gradient can be added, giving stretch, shear and rotation.
+
 Swapping two images
 -------------------
 If :math:`v` moves image A onto image B, then :math:`-v` moves image B onto image A. A function :math:`f` which finds

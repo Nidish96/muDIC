@@ -134,6 +134,14 @@ network::
         noise_injector=vlab.noise_injector("gaussian", sigma=.02),
         ampx=4., ampy=4., omegax=0.005, omegay=0.005)
 
+For more variation, a random field can be used, where every seed gives another field::
+
+    image_a, image_b, (v_x, v_y) = vlab.image_pair_from_vFunc(
+        speckle_image,
+        vlab.deformation_fields.random_smooth,
+        downsampler=downsampler,
+        seed=1, amp=4., wavelength=400.)
+
 The velocity field is given at the pixels of the downsampled images. The pair (image_b, image_a) has the
 velocity field (-v_x, -v_y).
 

@@ -99,3 +99,39 @@ class TestImages(TestCase):
         u = vlab.displacement_from_velocity(coords[0], coords[1], v)
         self.assertGreater(np.max(u[0]), 1.)
         np.testing.assert_allclose(results.disp()[0, :, :, :, 1], u, atol=2e-2)
+
+
+class TestRandomSmooth(TestCase):
+    def setUp(self):
+        self.xs, self.ys = np.meshgrid(np.arange(0., 1500., 3.), np.arange(0., 1200., 3.))
+
+    def test_statistics_and_smoothness(self):
+        amp, wavelength = 2., 40.
+        for u in fields.random_smooth(self.xs, self.ys, seed=1, amp=amp, wavelength=wavelength):
+            self.assertAlmostEqual(np.std(u), amp, delta=0.05 * amp)
+            for axis in (0, 1):
+                self.assertAlmostEqual(np.std(np.gradient(u, 3., axis=axis)), 2.36 * amp / wavelength,
+                                       delta=0.1 * 2.36 * amp / wavelength)
+
+    def test_seed_and_position_determine_the_field(self):
+        field = partial(fields.random_smooth, amp=2., wavelength=40.)
+        u = np.array(field(self.xs, self.ys, seed=1))
+        np.testing.assert_array_equal(u, field(self.xs, self.ys, seed=1))
+        self.assertGreater(np.std(u - field(self.xs, self.ys, seed=2)), 1.)
+        # Components are independent, and points can be evaluated one by one
+        self.assertLess(np.abs(np.corrcoef(u[0].ravel(), u[1].ravel())[0, 1]), 0.1)
+        np.testing.assert_allclose(np.ravel(field(np.array([30.]), np.array([60.]), seed=1)), u[:, 20, 10])
+        self.assertRaises(ValueError, fields.random_smooth, self.xs, self.ys, wavelength=0.)
+
+    def test_uniform_gradient_and_frame(self):
+        gradient = [[0.1, 0.2], [0.3, 0.4]]
+        u_x, u_y = fields.random_smooth(self.xs, self.ys, amp=0., gradient=gradient, Cx=5., Cy=7., frame=2)
+        np.testing.assert_allclose(u_x, 2. * (0.1 * (self.xs - 5.) + 0.2 * (self.ys - 7.)), atol=1e-9)
+        np.testing.assert_allclose(u_y, 2. * (0.3 * (self.xs - 5.) + 0.4 * (self.ys - 7.)), atol=1e-9)
+
+    def test_forward_and_backward(self):
+        args = dict(seed=3, amp=2., wavelength=40., gradient=[[0.02, 0.01], [-0.01, 0.]])
+        xs, ys = self.xs[::20, ::20], self.ys[::20, ::20]
+        moved = integrate_velocity(xs, ys, fields.random_smooth, **args)
+        returned = integrate_velocity(*moved, vFunc=fields.random_smooth, t=-1., **args)
+        np.testing.assert_allclose(returned, (xs, ys), atol=1e-4)

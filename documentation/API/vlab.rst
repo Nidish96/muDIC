@@ -36,6 +36,12 @@ ImageDeformer
 .. autofunction:: muDIC.vlab.image_deformer.deformation_gradient
 .. autofunction:: muDIC.vlab.image_deformer.num_diff
 
+Deformation fields
+------------------
+
+.. automodule:: muDIC.vlab.deformation_fields
+   :members:
+
 Velocity fields
 ---------------
 

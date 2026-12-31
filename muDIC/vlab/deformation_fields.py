@@ -1,4 +1,5 @@
 import numpy as np
+from scipy import ndimage
 
 
 def harmonic_x(xs, _, amp=1.1, omega=0.05 * np.pi, Cx=0, Cy=0, frame=1):
@@ -212,3 +213,68 @@ def rigid_rotation(xs, ys, theta=np.pi/50, Cx=0, Cy=0, frame=1):
     ys_mapped = np.sin(theta * float(frame))*(xs-Cx) + \
         np.cos(theta * float(frame))*(ys-Cy) - (ys-Cy)
     return xs_mapped, ys_mapped
+
+
+def random_smooth(xs, ys, seed=0, amp=1.0, wavelength=100., gradient=None,
+                  Cx=0, Cy=0, frame=1):
+    """
+    Random, smooth displacement field
+
+    The field is a bi-cubic B-spline surface with random control points on a
+    regular grid. It is a function of the position and the seed only, and can
+    hence be evaluated anywhere and be reproduced. It repeats itself after 64
+    wavelengths.
+
+
+    Parameters
+    ----------
+    xs : array
+        The x-coodinates
+    ys : array
+        The y-coordinates
+    seed : int
+        Determines the random field
+    amp : float
+        The standard deviation of each displacement component. The largest
+        values are typically three to four times higher.
+    wavelength : float
+        The shortest wavelength in the field in pixels, being twice the spacing
+        of the control points. The standard deviation of the gradients is
+        approximately 2.36 * amp / wavelength.
+    gradient : 2x2 array, optional
+        Uniform gradient [[dux/dx, dux/dy], [duy/dx, duy/dy]] which is added to
+        the random field
+    Cx : float
+        X Location where the uniform gradient gives no displacement
+    Cy : float
+        Y Location where the uniform gradient gives no displacement
+
+
+    Returns
+    -------
+    u_x,u_y : array
+        The displacement field values in each direction
+
+    """
+    if wavelength <= 0:
+        raise ValueError("The wavelength has to be larger than zero")
+
+    n_ctrlpts = 128
+    # Mean of the squared cubic B-spline basis along one axis, summed over the
+    # control points. Used for obtaining the requested standard deviation.
+    basis_variance = 151. / 315.
+
+    ctrlpts = np.random.default_rng(seed).standard_normal(
+        (2, n_ctrlpts, n_ctrlpts)) * amp / basis_variance
+
+    coords = np.array([ys, xs], dtype=float) / (0.5 * wavelength)
+    u_x, u_y = [ndimage.map_coordinates(ctrlpts_i, coords, order=3,
+                                        mode="grid-wrap", prefilter=False)
+                for ctrlpts_i in ctrlpts]
+
+    if gradient is not None:
+        (dxx, dxy), (dyx, dyy) = gradient
+        u_x = u_x + dxx * (xs - Cx) + dxy * (ys - Cy)
+        u_y = u_y + dyx * (xs - Cx) + dyy * (ys - Cy)
+
+    return u_x * float(frame), u_y * float(frame)
