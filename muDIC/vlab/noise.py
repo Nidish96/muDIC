@@ -44,5 +44,7 @@ def noise_injector(noise_model="gaussian", sigma=0.0):
     """
     if noise_model == "gaussian":
         noise_generator = partial(gaussian_noise_model, sigma=sigma)
+    else:
+        raise ValueError("Unknown noise model: %s" % noise_model)
 
     return partial(noise_injector_additive, noise_generator=noise_generator)

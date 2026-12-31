@@ -2,6 +2,7 @@ from __future__ import print_function
 
 import logging
 from copy import copy
+from numbers import Integral, Real
 
 import numpy as np
 
@@ -249,11 +250,11 @@ class Mesher(object):
         else:
             raise TypeError("Images should be in an ImageReader instance")
 
-        if not type(Xc1) == float and type(Xc2) == float and type(Yc1) == float and type(Yc2) == float:
+        if not all(isinstance(coord, Real) for coord in (Xc1, Xc2, Yc1, Yc2)):
             raise TypeError("Coordinates should be given as floats")
 
-        if not type(n_elx) == int and type(n_ely) == int:
-            raise TypeError("Coordinates should be given as floats")
+        if not all(isinstance(n_el, Integral) for n_el in (n_elx, n_ely)):
+            raise TypeError("The number of elements should be given as integers")
 
         if self.type == "spline":
 
@@ -362,8 +363,8 @@ class Mesh(object):
          """
         center = (self.Yc2 + self.Yc1) / 2.
         height = self.Yc2 - self.Yc1
-        self.Yc1 = center + (height / 2.) * factor
-        self.Yc2 = center - (height / 2.) * factor
+        self.Yc1 = center - (height / 2.) * factor
+        self.Yc2 = center + (height / 2.) * factor
 
     def scale_mesh_x(self, factor):
         """
@@ -378,8 +379,8 @@ class Mesh(object):
          """
         center = (self.Xc2 + self.Xc1) / 2.
         height = self.Xc2 - self.Xc1
-        self.Xc1 = center + (height / 2.) * factor
-        self.Xc2 = center - (height / 2.) * factor
+        self.Xc1 = center - (height / 2.) * factor
+        self.Xc2 = center + (height / 2.) * factor
 
     def center_mesh_at(self, center_point_x, center_point_y):
         """
@@ -404,7 +405,8 @@ class Mesh(object):
         """
         Convert mesh to a single element mesh
         """
-        self.n_elx = self.element_def.degree_e + 1
-        self.n_ely = self.element_def.degree_n + 1
+        # The first (e) axis of the control point grid runs along y, see make_grid
+        self.n_elx = self.element_def.degree_n + 1
+        self.n_ely = self.element_def.degree_e + 1
         self.n_elms = 1
         self.gen_node_positions()

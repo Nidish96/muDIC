@@ -34,7 +34,9 @@ speckle_image = vlab.rosta_speckle(super_image_shape, dot_size=4, density=0.5, s
 displacement_function = vlab.deformation_fields.harmonic_bilat
 
 # Make an image deformed
-image_deformer = vlab.imageDeformer_from_uFunc(displacement_function, omega=2 * np.pi/(500.*downsample_factor), amp=2.0*downsample_factor)
+image_deformer = vlab.imageDeformer_from_uFunc(displacement_function, omegax=2 * np.pi/(500.*downsample_factor),
+                                                omegay=2 * np.pi/(500.*downsample_factor), ampx=2.0*downsample_factor,
+                                                ampy=2.0*downsample_factor)
 
 # Make an image down-sampler including downscaling, fill-factor and sensor grid irregularities
 downsampler = vlab.Downsampler(image_shape=super_image_shape, factor=downsample_factor, fill=.95,
@@ -70,7 +72,7 @@ fields = dic.Fields(results, seed=101)
 xs, ys = dic.utils.image_coordinates(image_stack[0])
 
 # We then find the displacement components for each image coordinate
-u_x, u_y = displacement_function(xs, ys, omega=2. * np.pi/500., amp=2.0)
+u_x, u_y = displacement_function(xs, ys, omegax=2. * np.pi/500., omegay=2. * np.pi/500., ampx=2.0, ampy=2.0)
 
 # We now need to find the material points used in the DIC analysis, and extract the corresponding
 # correct displacement values

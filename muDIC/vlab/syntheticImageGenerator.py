@@ -72,6 +72,8 @@ class SyntheticImageGenerator(object):
             if speckle_image.ndim != 2:
                 raise ValueError("Only 2D arrays are accepted")
             self.speckle_image = speckle_image
+        else:
+            raise ValueError("The speckle image has to be a numpy.ndarray")
 
         if isinstance(image_deformer, cordmap.ImageDeformer):
             self._image_deformer_ = image_deformer

@@ -74,7 +74,7 @@ class BSplineSurface(FieldInterpolator):
     def set_n_nodes(self, grid_shape):
         n_nodes_e, n_nodes_n = grid_shape
 
-        if n_nodes_e < self.degree_e + 1 or n_nodes_e < self.degree_e + 1:
+        if n_nodes_e < self.degree_e + 1 or n_nodes_n < self.degree_n + 1:
             raise ValueError("The number of nodes along an axis has to be larger than the degree of the polynomial +1")
 
         self.n_nodes_e = np.int64(n_nodes_e)
