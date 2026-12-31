@@ -24,6 +24,7 @@ ImageDeformer
 
 .. autofunction:: muDIC.vlab.image_deformer.imageDeformer_from_defGrad
 .. autofunction:: muDIC.vlab.image_deformer.imageDeformer_from_uFunc
+.. autofunction:: muDIC.vlab.image_deformer.imageDeformer_from_vFunc
 
 .. automodule:: muDIC.vlab.image_deformer
    :members:
@@ -34,3 +35,11 @@ ImageDeformer
 
 .. autofunction:: muDIC.vlab.image_deformer.deformation_gradient
 .. autofunction:: muDIC.vlab.image_deformer.num_diff
+
+Velocity fields
+---------------
+
+.. autofunction:: muDIC.vlab.velocity_fields.integrate_velocity
+.. autofunction:: muDIC.vlab.velocity_fields.displacement_from_velocity
+.. autofunction:: muDIC.vlab.velocity_fields.velocity_from_grid
+.. autofunction:: muDIC.vlab.velocity_fields.image_pair_from_vFunc

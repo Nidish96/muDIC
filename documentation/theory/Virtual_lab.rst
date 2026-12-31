@@ -33,6 +33,9 @@ The test suite includes:
  * Image deformation tools:
     * Arbitrary deformation gradients
     * Deformation gradient fields
+    * Displacement fields (Lagrangian)
+    * Stationary velocity fields (Eulerian)
+    * Image pairs with corresponding velocity fields
 
  * Virtual test class
     * Supports all features out of the box
