@@ -4,6 +4,8 @@ from functools import partial
 import numpy as np
 import scipy.ndimage as nd
 
+from .velocity_fields import integrate_velocity
+
 
 def num_diff(xs, ys, func, component=(1, 1)):
     xs_mapped, ys_mapped = func(xs, ys)
@@ -306,3 +308,40 @@ def imageDeformer_from_uFunc(uFunc, **kwargs):
     coordinate_generator = partial(uFunc, **kwargs)
     coordinate_mapper_inv = partial(inverse, function=coordinate_generator)
     return ImageDeformer(coordinate_mapper_inv, multiplicative=False)
+
+
+def imageDeformer_from_vFunc(vFunc, **kwargs):
+    """Makes a ImageDeformer object from a stationary velocity function
+
+    In contrast to a displacement function, which is given at the undeformed
+    position of the material points, the velocity function is given at fixed
+    positions in space (Eulerian). The points move along dx/dt = v(x), where
+    one frame corresponds to one unit of time.
+
+    Parameters
+    ----------
+    vFunc : func
+        The velocity function, taking x and y coordinates and returning the
+        velocity components in pixels per frame. The displacement fields in
+        deformation_fields can be used, but they then describe another motion.
+        The center has to be given for linear_x and linear_y.
+    kwargs :
+        Passed to vFunc. n_steps and tol are passed to integrate_velocity.
+
+    Returns
+    -------
+    imageDeformer
+        An ImageDeformer object which deformes images according to the
+        velocity function
+
+    Examples
+    --------
+        >>> from muDIC import vlab
+        >>> image_deformer = vlab.imageDeformer_from_vFunc(
+        ...     vlab.deformation_fields.linear_x, slope=0.01, Cx=250)
+
+    """
+    # As the field is stationary, every frame applies the same mapping to the
+    # coordinates of the previous one.
+    return ImageDeformer(partial(integrate_velocity, vFunc=vFunc, t=-1.,
+                                 **kwargs), multiplicative=True)

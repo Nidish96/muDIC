@@ -44,7 +44,22 @@ We then make an image deformer which uses this deformation gradient::
     image_deformer = vlab.imageDeformer_from_defGrad(F)
 
 image deformer can now take an image as argument and returns a list of deformed images::
+
     deformed_speckles = image_deformer(speckle_image)
+
+The deformation can also be given as a displacement field or as a velocity field::
+
+    # Displacements given at the undeformed position of the material points
+    image_deformer = vlab.imageDeformer_from_uFunc(
+        vlab.deformation_fields.harmonic_bilat,
+        ampx=4., ampy=4., omegax=0.005, omegay=0.005)
+
+    # Velocities given at fixed positions in space
+    image_deformer = vlab.imageDeformer_from_vFunc(
+        vlab.deformation_fields.harmonic_bilat,
+        ampx=4., ampy=4., omegax=0.005, omegay=0.005)
+
+These two describe different motions, see :doc:`../theory/deformation`.
 
 Downsampler
 -----------
@@ -107,10 +122,23 @@ and would look like this:
    :align: center
 
 
+Image pairs with known velocity fields
+--------------------------------------
+Pairs of images and the velocity field between them can be made directly, for instance for training a neural
+network::
 
+    image_a, image_b, (v_x, v_y) = vlab.image_pair_from_vFunc(
+        speckle_image,
+        vlab.deformation_fields.harmonic_bilat,
+        downsampler=downsampler,
+        noise_injector=vlab.noise_injector("gaussian", sigma=.02),
+        ampx=4., ampy=4., omegax=0.005, omegay=0.005)
 
+The velocity field is given at the pixels of the downsampled images. The pair (image_b, image_a) has the
+velocity field (-v_x, -v_y).
 
+The material displacements are found at any set of points by integrating the velocity field::
 
-
-
-
+    velocity = vlab.velocity_from_grid(v_x, v_y)
+    xs, ys = np.meshgrid(np.arange(50, 450, 10), np.arange(50, 450, 10))
+    u_x, u_y = vlab.displacement_from_velocity(xs, ys, velocity, n_steps=4)
